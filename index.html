@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turing Machine — チューリングマシン</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --border: #1e1e2e;
+            --text: #e0e0e0;
+            --dim: #808090;
+            --accent: #22d3ee;
+            --gold: #d4a574;
+            --magenta: #ec4899;
+            --green: #22c55e;
+            --red: #ef4444;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+        }
+        
+        header {
+            text-align: center;
+            padding: 40px 20px 30px;
+        }
+        
+        h1 {
+            font-family: 'Space Mono', monospace;
+            font-size: 2rem;
+            color: var(--accent);
+            margin-bottom: 10px;
+        }
+        
+        h1 span {
+            font-size: 1rem;
+            color: var(--dim);
+            font-weight: 400;
+        }
+        
+        .subtitle {
+            color: var(--dim);
+            font-size: 0.9rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        main {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* Tape visualization */
+        .tape-container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 30px 20px;
+            margin-bottom: 30px;
+            overflow: hidden;
+        }
+        
+        .tape-label {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+        }
+        
+        .tape {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+            position: relative;
+        }
+        
+        .cell {
+            width: 50px;
+            height: 60px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Space Mono', monospace;
+            font-size: 1.5rem;
+            transition: all 0.3s;
+            background: var(--bg);
+        }
+        
+        .cell.current {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--accent), inset 0 0 15px rgba(34, 211, 238, 0.2);
+        }
+        
+        .cell.blank {
+            color: var(--dim);
+        }
+        
+        .head {
+            text-align: center;
+            margin-top: 10px;
+        }
+        
+        .head-arrow {
+            font-size: 2rem;
+            color: var(--accent);
+            text-shadow: 0 0 10px var(--accent);
+        }
+        
+        /* State display */
+        .state-display {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .state-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px 25px;
+            text-align: center;
+        }
+        
+        .state-label {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.65rem;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+        }
+        
+        .state-value {
+            font-family: 'Space Mono', monospace;
+            font-size: 1.4rem;
+        }
+        
+        .state-value.running { color: var(--accent); }
+        .state-value.halted { color: var(--gold); }
+        .state-value.infinite { color: var(--magenta); }
+        
+        /* Controls */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+            padding: 12px 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        button:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 10px rgba(34, 211, 238, 0.2);
+        }
+        
+        button:active {
+            transform: scale(0.98);
+        }
+        
+        button.primary {
+            background: var(--accent);
+            color: var(--bg);
+            border-color: var(--accent);
+        }
+        
+        button.primary:hover {
+            box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+        }
+        
+        /* Presets */
+        .presets {
+            margin-bottom: 30px;
+        }
+        
+        .presets-label {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .preset-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .preset-btn {
+            font-size: 0.75rem;
+            padding: 8px 14px;
+        }
+        
+        .preset-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        
+        /* Transition table */
+        .table-container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            overflow-x: auto;
+        }
+        
+        .table-label {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+        }
+        
+        th, td {
+            padding: 10px 15px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+        
+        th {
+            background: var(--bg);
+            color: var(--dim);
+            font-weight: 400;
+            font-size: 0.75rem;
+        }
+        
+        tr.current-rule {
+            background: rgba(34, 211, 238, 0.1);
+        }
+        
+        tr.current-rule td {
+            border-color: var(--accent);
+        }
+        
+        .move-L { color: var(--magenta); }
+        .move-R { color: var(--green); }
+        .halt { color: var(--gold); }
+        
+        /* Info panel */
+        .info-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .info-panel h3 {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--accent);
+            margin-bottom: 10px;
+        }
+        
+        .info-panel p {
+            font-size: 0.85rem;
+            color: var(--dim);
+            line-height: 1.6;
+        }
+        
+        /* Philosophy */
+        .philosophy {
+            text-align: center;
+            padding: 40px 20px;
+            border-top: 1px solid var(--border);
+            margin-top: 40px;
+        }
+        
+        .philosophy blockquote {
+            font-size: 1rem;
+            color: var(--dim);
+            font-style: italic;
+            max-width: 600px;
+            margin: 0 auto 10px;
+        }
+        
+        .philosophy cite {
+            font-size: 0.8rem;
+            color: var(--accent);
+        }
+        
+        /* Speed control */
+        .speed-control {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .speed-label {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--dim);
+        }
+        
+        input[type="range"] {
+            width: 150px;
+            accent-color: var(--accent);
+        }
+        
+        /* Animation */
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 20px var(--accent); }
+            50% { box-shadow: 0 0 30px var(--accent), 0 0 40px var(--accent); }
+        }
+        
+        .cell.current.running {
+            animation: glow 1s infinite;
+        }
+        
+        /* Responsive */
+        @media (max-width: 600px) {
+            .cell {
+                width: 40px;
+                height: 50px;
+                font-size: 1.2rem;
+            }
+            
+            h1 { font-size: 1.5rem; }
+            
+            .state-display { gap: 15px; }
+            .state-box { padding: 10px 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    
+    <header>
+        <h1>Turing Machine <span>チューリングマシン</span></h1>
+        <p class="subtitle">The mathematical foundation of all computation. A simple tape, a head, and state transitions — enough to compute anything computable.</p>
+    </header>
+    
+    <main>
+        <div class="presets">
+            <div class="presets-label">Presets</div>
+            <div class="preset-buttons">
+                <button class="preset-btn active" data-preset="binary-inc">Binary +1</button>
+                <button class="preset-btn" data-preset="busy-beaver-3">Busy Beaver (3)</button>
+                <button class="preset-btn" data-preset="palindrome">Palindrome</button>
+                <button class="preset-btn" data-preset="unary-add">Unary Add</button>
+                <button class="preset-btn" data-preset="copy">Copy String</button>
+            </div>
+        </div>
+        
+        <div class="tape-container">
+            <div class="tape-label">Tape</div>
+            <div class="tape" id="tape"></div>
+            <div class="head"><span class="head-arrow">▲</span></div>
+        </div>
+        
+        <div class="state-display">
+            <div class="state-box">
+                <div class="state-label">State</div>
+                <div class="state-value running" id="current-state">q0</div>
+            </div>
+            <div class="state-box">
+                <div class="state-label">Steps</div>
+                <div class="state-value" id="steps">0</div>
+            </div>
+            <div class="state-box">
+                <div class="state-label">Status</div>
+                <div class="state-value running" id="status">Ready</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="step-btn">Step</button>
+            <button id="run-btn" class="primary">Run</button>
+            <button id="pause-btn">Pause</button>
+            <button id="reset-btn">Reset</button>
+        </div>
+        
+        <div class="speed-control">
+            <span class="speed-label">Speed:</span>
+            <input type="range" id="speed" min="1" max="20" value="5">
+            <span class="speed-label" id="speed-value">5x</span>
+        </div>
+        
+        <div class="table-container">
+            <div class="table-label">Transition Table (State, Read) → (Write, Move, Next State)</div>
+            <table id="transition-table">
+                <thead>
+                    <tr>
+                        <th>State</th>
+                        <th>Read</th>
+                        <th>Write</th>
+                        <th>Move</th>
+                        <th>Next</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+        
+        <div class="info-panel" id="info-panel">
+            <h3>Binary Increment</h3>
+            <p>Adds 1 to a binary number. Starts at rightmost bit, flips 1→0 and carries left, stops at first 0→1.</p>
+        </div>
+        
+        <section class="philosophy">
+            <blockquote>"We may compare a man in the process of computing a real number to a machine which is only capable of a finite number of conditions."</blockquote>
+            <cite>— Alan Turing, 1936</cite>
+        </section>
+    </main>
+    
+    <script>
+        // Turing Machine configuration
+        const BLANK = '␣';
+        
+        const presets = {
+            'binary-inc': {
+                name: 'Binary Increment',
+                description: 'Adds 1 to a binary number. Starts at rightmost bit, flips 1→0 and carries left, stops at first 0→1.',
+                tape: ['1', '0', '1', '1'],
+                startPos: 3, // Start at rightmost
+                transitions: [
+                    { state: 'q0', read: '0', write: '1', move: 'R', next: 'HALT' },
+                    { state: 'q0', read: '1', write: '0', move: 'L', next: 'q0' },
+                    { state: 'q0', read: BLANK, write: '1', move: 'R', next: 'HALT' }
+                ]
+            },
+            'busy-beaver-3': {
+                name: 'Busy Beaver (3 states)',
+                description: 'The 3-state busy beaver. Writes maximum 1s (6) before halting. Champion of efficiency.',
+                tape: [],
+                startPos: 0,
+                transitions: [
+                    { state: 'A', read: '0', write: '1', move: 'R', next: 'B' },
+                    { state: 'A', read: '1', write: '1', move: 'L', next: 'C' },
+                    { state: 'B', read: '0', write: '1', move: 'L', next: 'A' },
+                    { state: 'B', read: '1', write: '1', move: 'R', next: 'B' },
+                    { state: 'C', read: '0', write: '1', move: 'L', next: 'B' },
+                    { state: 'C', read: '1', write: '1', move: 'R', next: 'HALT' }
+                ]
+            },
+            'palindrome': {
+                name: 'Palindrome Checker',
+                description: 'Checks if a binary string is a palindrome. Crosses out matching pairs from ends.',
+                tape: ['1', '0', '1', '0', '1'],
+                startPos: 0,
+                transitions: [
+                    // State L0: Found 0 on left, seek matching 0 on right
+                    { state: 'q0', read: '0', write: 'X', move: 'R', next: 'L0' },
+                    { state: 'q0', read: '1', write: 'X', move: 'R', next: 'L1' },
+                    { state: 'q0', read: 'X', write: 'X', move: 'R', next: 'q0' },
+                    { state: 'q0', read: BLANK, write: BLANK, move: 'R', next: 'YES' },
+                    
+                    { state: 'L0', read: '0', write: '0', move: 'R', next: 'L0' },
+                    { state: 'L0', read: '1', write: '1', move: 'R', next: 'L0' },
+                    { state: 'L0', read: 'X', write: 'X', move: 'L', next: 'M0' },
+                    { state: 'L0', read: BLANK, write: BLANK, move: 'L', next: 'M0' },
+                    
+                    { state: 'L1', read: '0', write: '0', move: 'R', next: 'L1' },
+                    { state: 'L1', read: '1', write: '1', move: 'R', next: 'L1' },
+                    { state: 'L1', read: 'X', write: 'X', move: 'L', next: 'M1' },
+                    { state: 'L1', read: BLANK, write: BLANK, move: 'L', next: 'M1' },
+                    
+                    { state: 'M0', read: '0', write: 'X', move: 'L', next: 'RET' },
+                    { state: 'M0', read: '1', write: '1', move: 'R', next: 'NO' },
+                    { state: 'M0', read: 'X', write: 'X', move: 'R', next: 'YES' },
+                    
+                    { state: 'M1', read: '1', write: 'X', move: 'L', next: 'RET' },
+                    { state: 'M1', read: '0', write: '0', move: 'R', next: 'NO' },
+                    { state: 'M1', read: 'X', write: 'X', move: 'R', next: 'YES' },
+                    
+                    { state: 'RET', read: '0', write: '0', move: 'L', next: 'RET' },
+                    { state: 'RET', read: '1', write: '1', move: 'L', next: 'RET' },
+                    { state: 'RET', read: 'X', write: 'X', move: 'R', next: 'q0' },
+                    
+                    { state: 'YES', read: BLANK, write: BLANK, move: 'R', next: 'HALT' },
+                    { state: 'NO', read: BLANK, write: BLANK, move: 'R', next: 'HALT' }
+                ]
+            },
+            'unary-add': {
+                name: 'Unary Addition',
+                description: 'Adds two unary numbers. 111+11 = 11111 (3+2=5). Replaces separator with 1.',
+                tape: ['1', '1', '1', '+', '1', '1'],
+                startPos: 0,
+                transitions: [
+                    { state: 'q0', read: '1', write: '1', move: 'R', next: 'q0' },
+                    { state: 'q0', read: '+', write: '1', move: 'R', next: 'q1' },
+                    { state: 'q1', read: '1', write: '1', move: 'R', next: 'q1' },
+                    { state: 'q1', read: BLANK, write: BLANK, move: 'L', next: 'q2' },
+                    { state: 'q2', read: '1', write: BLANK, move: 'R', next: 'HALT' }
+                ]
+            },
+            'copy': {
+                name: 'String Copy',
+                description: 'Copies a binary string. "101" becomes "101#101". Fundamental operation.',
+                tape: ['1', '0', '1'],
+                startPos: 0,
+                transitions: [
+                    { state: 'q0', read: '0', write: 'X', move: 'R', next: 's0' },
+                    { state: 'q0', read: '1', write: 'Y', move: 'R', next: 's1' },
+                    { state: 'q0', read: '#', write: '#', move: 'R', next: 'done' },
+                    
+                    { state: 's0', read: '0', write: '0', move: 'R', next: 's0' },
+                    { state: 's0', read: '1', write: '1', move: 'R', next: 's0' },
+                    { state: 's0', read: '#', write: '#', move: 'R', next: 'w0' },
+                    { state: 's0', read: BLANK, write: '#', move: 'R', next: 'w0' },
+                    
+                    { state: 's1', read: '0', write: '0', move: 'R', next: 's1' },
+                    { state: 's1', read: '1', write: '1', move: 'R', next: 's1' },
+                    { state: 's1', read: '#', write: '#', move: 'R', next: 'w1' },
+                    { state: 's1', read: BLANK, write: '#', move: 'R', next: 'w1' },
+                    
+                    { state: 'w0', read: '0', write: '0', move: 'R', next: 'w0' },
+                    { state: 'w0', read: '1', write: '1', move: 'R', next: 'w0' },
+                    { state: 'w0', read: BLANK, write: '0', move: 'L', next: 'ret' },
+                    
+                    { state: 'w1', read: '0', write: '0', move: 'R', next: 'w1' },
+                    { state: 'w1', read: '1', write: '1', move: 'R', next: 'w1' },
+                    { state: 'w1', read: BLANK, write: '1', move: 'L', next: 'ret' },
+                    
+                    { state: 'ret', read: '0', write: '0', move: 'L', next: 'ret' },
+                    { state: 'ret', read: '1', write: '1', move: 'L', next: 'ret' },
+                    { state: 'ret', read: '#', write: '#', move: 'L', next: 'ret' },
+                    { state: 'ret', read: 'X', write: '0', move: 'R', next: 'q0' },
+                    { state: 'ret', read: 'Y', write: '1', move: 'R', next: 'q0' },
+                    
+                    { state: 'done', read: '0', write: '0', move: 'R', next: 'done' },
+                    { state: 'done', read: '1', write: '1', move: 'R', next: 'done' },
+                    { state: 'done', read: BLANK, write: BLANK, move: 'L', next: 'HALT' }
+                ]
+            }
+        };
+        
+        // Machine state
+        let tape = new Map(); // Position -> symbol
+        let headPos = 0;
+        let currentState = 'q0';
+        let steps = 0;
+        let running = false;
+        let halted = false;
+        let transitions = [];
+        let interval = null;
+        let currentPreset = 'binary-inc';
+        
+        // DOM elements
+        const tapeEl = document.getElementById('tape');
+        const stateEl = document.getElementById('current-state');
+        const stepsEl = document.getElementById('steps');
+        const statusEl = document.getElementById('status');
+        const tableBody = document.getElementById('table-body');
+        const infoPanel = document.getElementById('info-panel');
+        const speedSlider = document.getElementById('speed');
+        const speedValue = document.getElementById('speed-value');
+        
+        // Initialize
+        function init() {
+            loadPreset(currentPreset);
+            setupEventListeners();
+        }
+        
+        function loadPreset(name) {
+            const preset = presets[name];
+            if (!preset) return;
+            
+            currentPreset = name;
+            
+            // Reset state
+            tape = new Map();
+            currentState = preset.transitions[0]?.state || 'q0';
+            steps = 0;
+            halted = false;
+            running = false;
+            clearInterval(interval);
+            
+            // Load tape
+            preset.tape.forEach((symbol, i) => {
+                tape.set(i, symbol);
+            });
+            
+            headPos = preset.startPos;
+            transitions = preset.transitions;
+            
+            // Update info panel
+            infoPanel.innerHTML = `<h3>${preset.name}</h3><p>${preset.description}</p>`;
+            
+            // Update UI
+            renderTape();
+            renderState();
+            renderTable();
+            
+            // Highlight active preset button
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === name);
+            });
+        }
+        
+        function read(pos) {
+            return tape.get(pos) || BLANK;
+        }
+        
+        function write(pos, symbol) {
+            if (symbol === BLANK) {
+                tape.delete(pos);
+            } else {
+                tape.set(pos, symbol);
+            }
+        }
+        
+        function findTransition(state, symbol) {
+            // Map '0' for busy beaver (uses 0 instead of blank for empty cells)
+            const effectiveSymbol = (currentPreset === 'busy-beaver-3' && symbol === BLANK) ? '0' : symbol;
+            return transitions.find(t => t.state === state && t.read === effectiveSymbol);
+        }
+        
+        function step() {
+            if (halted) return false;
+            
+            const symbol = read(headPos);
+            const trans = findTransition(currentState, symbol);
+            
+            if (!trans || trans.next === 'HALT') {
+                halted = true;
+                running = false;
+                clearInterval(interval);
+                statusEl.textContent = trans?.next === 'HALT' ? 'Halted' : 'Stuck';
+                statusEl.className = 'state-value halted';
+                stateEl.className = 'state-value halted';
+                renderTape();
+                renderTable();
+                return false;
+            }
+            
+            // Execute transition
+            write(headPos, trans.write);
+            headPos += trans.move === 'R' ? 1 : -1;
+            currentState = trans.next;
+            steps++;
+            
+            // Check for infinite loop (simple heuristic)
+            if (steps > 10000) {
+                halted = true;
+                running = false;
+                clearInterval(interval);
+                statusEl.textContent = 'Infinite?';
+                statusEl.className = 'state-value infinite';
+                return false;
+            }
+            
+            renderTape();
+            renderState();
+            renderTable();
+            return true;
+        }
+        
+        function run() {
+            if (halted) return;
+            running = true;
+            statusEl.textContent = 'Running';
+            statusEl.className = 'state-value running';
+            
+            const speed = parseInt(speedSlider.value);
+            const delay = Math.max(10, 500 / speed);
+            
+            clearInterval(interval);
+            interval = setInterval(() => {
+                if (!step()) {
+                    clearInterval(interval);
+                }
+            }, delay);
+        }
+        
+        function pause() {
+            running = false;
+            clearInterval(interval);
+            if (!halted) {
+                statusEl.textContent = 'Paused';
+            }
+        }
+        
+        function reset() {
+            loadPreset(currentPreset);
+        }
+        
+        // Rendering
+        function renderTape() {
+            tapeEl.innerHTML = '';
+            
+            // Show 11 cells centered on head
+            const start = headPos - 5;
+            const end = headPos + 5;
+            
+            for (let i = start; i <= end; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                if (i === headPos) {
+                    cell.classList.add('current');
+                    if (running) cell.classList.add('running');
+                }
+                
+                const symbol = read(i);
+                cell.textContent = symbol;
+                if (symbol === BLANK) cell.classList.add('blank');
+                
+                tapeEl.appendChild(cell);
+            }
+        }
+        
+        function renderState() {
+            stateEl.textContent = currentState;
+            stepsEl.textContent = steps;
+        }
+        
+        function renderTable() {
+            tableBody.innerHTML = '';
+            
+            const currentSymbol = read(headPos);
+            
+            transitions.forEach(t => {
+                const tr = document.createElement('tr');
+                
+                // Highlight current matching rule
+                const effectiveSymbol = (currentPreset === 'busy-beaver-3' && currentSymbol === BLANK) ? '0' : currentSymbol;
+                if (t.state === currentState && t.read === effectiveSymbol && !halted) {
+                    tr.classList.add('current-rule');
+                }
+                
+                const moveClass = t.move === 'L' ? 'move-L' : 'move-R';
+                const nextClass = t.next === 'HALT' ? 'halt' : '';
+                
+                tr.innerHTML = `
+                    <td>${t.state}</td>
+                    <td>${t.read}</td>
+                    <td>${t.write}</td>
+                    <td class="${moveClass}">${t.move}</td>
+                    <td class="${nextClass}">${t.next}</td>
+                `;
+                
+                tableBody.appendChild(tr);
+            });
+        }
+        
+        function setupEventListeners() {
+            document.getElementById('step-btn').addEventListener('click', () => {
+                pause();
+                step();
+            });
+            
+            document.getElementById('run-btn').addEventListener('click', run);
+            document.getElementById('pause-btn').addEventListener('click', pause);
+            document.getElementById('reset-btn').addEventListener('click', reset);
+            
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    loadPreset(btn.dataset.preset);
+                });
+            });
+            
+            speedSlider.addEventListener('input', () => {
+                speedValue.textContent = speedSlider.value + 'x';
+                if (running) {
+                    run(); // Restart with new speed
+                }
+            });
+            
+            // Keyboard shortcuts
+            document.addEventListener('keydown', e => {
+                if (e.key === ' ') {
+                    e.preventDefault();
+                    running ? pause() : run();
+                } else if (e.key === 's' || e.key === 'ArrowRight') {
+                    pause();
+                    step();
+                } else if (e.key === 'r') {
+                    reset();
+                }
+            });
+        }
+        
+        init();
+    </script>
+</body>
+</html>
